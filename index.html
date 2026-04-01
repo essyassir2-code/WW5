@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>BTATA Aim Trainer | FPS Training with Sensitivity Control</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: radial-gradient(ellipse at 30% 20%, #0a0c15 0%, #030507 100%);
+            font-family: 'Segoe UI', 'Poppins', 'Inter', -apple-system, monospace;
+            min-height: 100vh;
+            overflow: hidden;
+            color: #eef5ff;
+        }
+
+        .game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        .ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* PERFECTLY CENTERED CROSSHAIR - FPS Style */
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background: #ff3333;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(0,0,0,0.7), 0 0 0 4px rgba(255,51,51,0.8);
+            pointer-events: none;
+            z-index: 100;
+        }
+        .crosshair::before,
+        .crosshair::after {
+            content: '';
+            position: absolute;
+            background: #ff3333;
+            box-shadow: 0 0 2px black;
+        }
+        .crosshair::before {
+            top: -14px;
+            left: 2px;
+            width: 2px;
+            height: 12px;
+        }
+        .crosshair::after {
+            top: 2px;
+            left: -14px;
+            width: 12px;
+            height: 2px;
+        }
+
+        /* Stats Panel */
+        .stats-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            pointer-events: none;
+        }
+        .stat-group {
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 10px 20px;
+            border-left: 3px solid #ff5555;
+            pointer-events: auto;
+        }
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #aaa;
+            letter-spacing: 1px;
+        }
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            font-family: 'Monaco', monospace;
+            color: #ff5555;
+            margin-left: 6px;
+        }
+        .timer-box {
+            background: rgba(0,0,0,0.8);
+            border-radius: 30px;
+            padding: 8px 24px;
+            border: 1px solid #ff5555;
+        }
+        .timer-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            font-family: monospace;
+            color: #ff6666;
+        }
+
+        /* Menu Panel */
+        .menu-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at 50% 40%, #0a0f1a, #020408);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+            overflow-y: auto;
+            padding: 2rem;
+        }
+        .menu-panel.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .logo {
+            font-size: 3.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, #ff5555, #aa3333);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 0.5rem;
+        }
+        .tagline {
+            color: #8a8faa;
+            margin-bottom: 2rem;
+            font-size: 0.85rem;
+        }
+        .modes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.5rem;
+            max-width: 1200px;
+            width: 100%;
+            margin: 2rem 0;
+        }
+        .mode-card {
+            background: rgba(12, 18, 28, 0.9);
+            backdrop-filter: blur(12px);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 85, 85, 0.3);
+            padding: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        .mode-card:hover {
+            transform: translateY(-5px);
+            border-color: #ff5555;
+            box-shadow: 0 10px 25px rgba(255,85,85,0.3);
+        }
+        .mode-icon {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+        }
+        .mode-card h3 {
+            font-size: 1.3rem;
+            margin-bottom: 0.3rem;
+            color: #ff8888;
+        }
+        .mode-desc {
+            font-size: 0.7rem;
+            color: #8bb9fe;
+        }
+        .timer-select {
+            display: flex;
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+        .timer-opt {
+            background: #1e2a3a;
+            border: none;
+            padding: 8px 28px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .timer-opt.active {
+            background: #ff5555;
+            color: #000;
+            box-shadow: 0 0 12px #ff5555;
+        }
+        .start-btn {
+            background: linear-gradient(90deg, #aa3333, #ff5555);
+            border: none;
+            padding: 12px 48px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 60px;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 1rem;
+        }
+        .start-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 20px #ff5555;
+        }
+        .back-btn {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: #1a1f2ecc;
+            backdrop-filter: blur(8px);
+            border: 1px solid #ff5555;
+            padding: 8px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            pointer-events: auto;
+            z-index: 15;
+            color: white;
+        }
+        .game-controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+            z-index: 15;
+        }
+        .btn {
+            background: #1f2c3c;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: #aa3333;
+        }
+        .mode-badge {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #1a1f2ecc;
+            backdrop-filter: blur(8px);
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #ff8888;
+            pointer-events: none;
+            z-index: 15;
+        }
+        /* NEW: Sensitivity Slider Panel */
+        .sensitivity-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 15, 26, 0.9);
+            backdrop-filter: blur(12px);
+            border-radius: 40px;
+            padding: 8px 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            border: 1px solid rgba(255, 85, 85, 0.5);
+            pointer-events: auto;
+            z-index: 20;
+            font-size: 0.8rem;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+        .sensitivity-panel label {
+            color: #ffaa88;
+            letter-spacing: 1px;
+        }
+        .sensitivity-value {
+            background: #000000aa;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-family: monospace;
+            color: #ff8888;
+            min-width: 55px;
+            text-align: center;
+        }
+        input[type="range"] {
+            width: 160px;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #2a3a4a;
+            border-radius: 5px;
+            outline: none;
+        }
+        input[type="range"]:focus {
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ff5555;
+            cursor: pointer;
+            box-shadow: 0 0 6px #ff8888;
+            border: none;
+        }
+        .reset-sens {
+            background: #2a3a4a;
+            border: none;
+            border-radius: 30px;
+            padding: 4px 12px;
+            color: white;
+            cursor: pointer;
+            font-size: 0.7rem;
+            font-weight: bold;
+            transition: 0.1s;
+        }
+        .reset-sens:hover {
+            background: #ff5555;
+            color: black;
+        }
+        @media (max-width: 700px) {
+            .stat-value { font-size: 1.2rem; }
+            .logo { font-size: 2rem; }
+            .mode-card { padding: 1rem; }
+            .sensitivity-panel { padding: 6px 16px; gap: 8px; }
+            input[type="range"] { width: 120px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="ui-overlay">
+        <div class="crosshair"></div>
+        <div class="stats-panel">
+            <div class="stat-group">
+                <div class="stat-label">SCORE</div>
+                <div id="scoreValue" class="stat-value">0</div>
+            </div>
+            <div class="stat-group">
+                <div class="stat-label">ACCURACY</div>
+                <div id="accuracyValue" class="stat-value">100%</div>
+            </div>
+            <div class="stat-group">
+                <div class="stat-label">HITS/MISS</div>
+                <div id="hitmissValue" class="stat-value">0/0</div>
+            </div>
+            <div class="timer-box">
+                <div class="stat-label">TIME</div>
+                <div id="timerValue" class="timer-value">60</div>
+            </div>
+        </div>
+        <div class="mode-badge" id="modeBadge">PRECISION MODE</div>
+        <div class="game-controls">
+            <button id="startBtn" class="btn btn-primary">▶ START</button>
+            <button id="restartBtn" class="btn">⟳ RESTART</button>
+            <select id="timerSelect" style="background:#1f2c3c; color:white; border:none; border-radius:40px; padding:8px 16px;">
+                <option value="30">30s</option>
+                <option value="60" selected>60s</option>
+            </select>
+        </div>
+        <button id="backToMenu" class="back-btn">🏠 MAIN MENU</button>
+        
+        <!-- NEW Sensitivity Control Overlay -->
+        <div class="sensitivity-panel">
+            <label>🎯 SENSITIVITY</label>
+            <input type="range" id="sensitivitySlider" min="0.3" max="2.5" step="0.01" value="1.0">
+            <span id="sensValueDisplay" class="sensitivity-value">1.00</span>
+            <button id="resetSensBtn" class="reset-sens">RESET</button>
+        </div>
+    </div>
+
+    <div id="menuPanel" class="menu-panel">
+        <div class="logo">BTATA AIM TRAINER</div>
+        <div class="tagline">precision • reflex • tracking • flick • speed • moving character</div>
+        <div class="modes-grid" id="modesGrid"></div>
+        <div class="timer-select">
+            <button data-time="30" class="timer-opt">30 SEC</button>
+            <button data-time="60" class="timer-opt active">60 SEC</button>
+        </div>
+        <button id="launchGameBtn" class="start-btn">▶ START TRAINING</button>
+    </div>
+
+    <script>
+        (function(){
+            // DOM Elements
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const menuPanel = document.getElementById('menuPanel');
+            const modesGrid = document.getElementById('modesGrid');
+            const launchBtn = document.getElementById('launchGameBtn');
+            const backBtn = document.getElementById('backToMenu');
+            const startGameBtn = document.getElementById('startBtn');
+            const restartGameBtn = document.getElementById('restartBtn');
+            const timerSelect = document.getElementById('timerSelect');
+            const menuTimerOpts = document.querySelectorAll('.timer-opt');
+            
+            // Sensitivity Elements
+            const sensitivitySlider = document.getElementById('sensitivitySlider');
+            const sensValueDisplay = document.getElementById('sensValueDisplay');
+            const resetSensBtn = document.getElementById('resetSensBtn');
+            
+            const scoreElem = document.getElementById('scoreValue');
+            const accuracyElem = document.getElementById('accuracyValue');
+            const hitmissElem = document.getElementById('hitmissValue');
+            const timerElem = document.getElementById('timerValue');
+            const modeBadge = document.getElementById('modeBadge');
+            
+            // ----- SENSITIVITY SYSTEM (DPI/RAW INPUT ADJUSTMENT) -----
+            // Sensitivity multiplier: adjusts cursor-to-canvas coordinate scaling
+            // Instead of altering actual mouse delta, we remap hit coordinates based on sensitivity.
+            // This gives a "mouse feel" adjustment similar to in-game sensitivity sliders.
+            // Higher sensitivity = larger perceived movement; lower = more precision.
+            let sensitivity = 1.0;  // default 1.0 = native mapping
+            
+            function updateSensitivityUI() {
+                sensValueDisplay.innerText = sensitivity.toFixed(2);
+                sensitivitySlider.value = sensitivity;
+            }
+            
+            // Apply sensitivity to raw canvas coordinates: simulates DPI scaling effect
+            // Takes raw canvas coordinate (derived from mouse/touch relative to canvas)
+            // Returns adjusted coordinate for hit detection based on center point (crosshair)
+            // This provides a sensitivity feel without breaking game logic.
+            // We use a classic approach: the aim point virtually rotates around crosshair center.
+            // For each shot, we calculate offset from screen center (crosshair) and scale by sensitivity.
+            const getSensitivityAdjustedPoint = (rawX, rawY, centerX, centerY) => {
+                // offset vector from crosshair
+                let dx = rawX - centerX;
+                let dy = rawY - centerY;
+                // apply sensitivity scaling (higher sens = larger effective offset)
+                dx = dx * sensitivity;
+                dy = dy * sensitivity;
+                // return new virtual aim point
+                return {
+                    x: centerX + dx,
+                    y: centerY + dy
+                };
+            };
+            
+            // Game state
+            let gameActive = false;
+            let currentMode = "precision";
+            let selectedTime = 60;
+            let timeLeft = 60;
+            let score = 0, hits = 0, misses = 0, totalShots = 0;
+            let lastHitTime = 0;
+            let animationId = null;
+            let lastFrameTime = 0;
+            let lastSecondTick = 0;
+            
+            // Targets
+            let circleTargets = [];
+            let characterTarget = null;
+            
+            // Mode-specific variables
+            let speedMultiplier = 1.0;
+            
+            // Audio
+            let audioCtx = null;
+            function playHit() {
+                if(!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.value = 660;
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.15);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            }
+            function playMiss() {
+                if(!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.value = 220;
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.12);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.12);
+            }
+            
+            // ----- POTATO-HEADED CHARACTER -----
+            class CharacterTarget {
+                constructor(x, y) {
+                    this.x = x;
+                    this.y = y;
+                    this.width = 50;
+                    this.height = 70;
+                    this.direction = 1;
+                    this.speed = 100;
+                    this.moveRangeLeft = 80;
+                    this.moveRangeRight = canvas.width - 80;
+                    this.startX = x;
+                }
+                
+                update(deltaSec) {
+                    this.x += this.speed * this.direction * deltaSec;
+                    if(this.x - this.width/2 < this.moveRangeLeft) {
+                        this.x = this.moveRangeLeft + this.width/2;
+                        this.direction = 1;
+                    }
+                    if(this.x + this.width/2 > this.moveRangeRight) {
+                        this.x = this.moveRangeRight - this.width/2;
+                        this.direction = -1;
+                    }
+                }
+                
+                draw() {
+                    ctx.save();
+                    ctx.fillStyle = "#6b4e3a";
+                    ctx.fillRect(this.x - 20, this.y - 20, 40, 55);
+                    ctx.fillStyle = "#8b5e3c";
+                    ctx.fillRect(this.x - 35, this.y - 5, 18, 12);
+                    ctx.fillRect(this.x + 17, this.y - 5, 18, 12);
+                    ctx.fillStyle = "#5a3e2a";
+                    ctx.fillRect(this.x - 12, this.y + 32, 12, 22);
+                    ctx.fillRect(this.x, this.y + 32, 12, 22);
+                    ctx.beginPath();
+                    ctx.ellipse(this.x, this.y - 28, 22, 26, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = "#d4a373";
+                    ctx.fill();
+                    ctx.strokeStyle = "#b97f44";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = "#2c1a0e";
+                    ctx.beginPath();
+                    ctx.arc(this.x - 8, this.y - 34, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(this.x + 8, this.y - 34, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = "white";
+                    ctx.beginPath();
+                    ctx.arc(this.x - 9, this.y - 35, 1, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(this.x + 7, this.y - 35, 1, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y - 24, 8, 0.1, Math.PI - 0.1);
+                    ctx.strokeStyle = "#8b5a2b";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.fillStyle = "#b97f44";
+                    ctx.beginPath();
+                    ctx.ellipse(this.x, this.y - 28, 4, 3, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+                
+                isHit(px, py) {
+                    return (px > this.x - 28 && px < this.x + 28 && py > this.y - 48 && py < this.y + 48);
+                }
+                
+                isHeadshot(px, py) {
+                    const dx = px - this.x;
+                    const dy = py - (this.y - 28);
+                    return Math.hypot(dx, dy) < 22;
+                }
+            }
+            
+            // Circle Target
+            class CircleTarget {
+                constructor(x, y, radius, vx = 0, vy = 0, lifeTime = null) {
+                    this.x = x;
+                    this.y = y;
+                    this.radius = radius;
+                    this.vx = vx;
+                    this.vy = vy;
+                    this.lifeTime = lifeTime;
+                    this.createdAt = performance.now();
+                }
+                
+                update(deltaSec) {
+                    this.x += this.vx * deltaSec;
+                    this.y += this.vy * deltaSec;
+                    if(this.x - this.radius < 0) { this.x = this.radius; this.vx = -this.vx; }
+                    if(this.x + this.radius > canvas.width) { this.x = canvas.width - this.radius; this.vx = -this.vx; }
+                    if(this.y - this.radius < 0) { this.y = this.radius; this.vy = -this.vy; }
+                    if(this.y + this.radius > canvas.height) { this.y = canvas.height - this.radius; this.vy = -this.vy; }
+                }
+                
+                draw() {
+                    const grad = ctx.createRadialGradient(this.x-4, this.y-4, 3, this.x, this.y, this.radius);
+                    grad.addColorStop(0, '#ff6a6a');
+                    grad.addColorStop(1, '#aa2e4e');
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    ctx.strokeStyle = "white";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius * 0.35, 0, Math.PI*2);
+                    ctx.fillStyle = "#ffdd99cc";
+                    ctx.fill();
+                }
+                
+                isHit(px, py) { return Math.hypot(px - this.x, py - this.y) <= this.radius; }
+                isExpired() { return this.lifeTime && (performance.now() - this.createdAt) > this.lifeTime; }
+            }
+            
+            // Mode definitions
+            const modes = {
+                precision: { name: "PRECISION", icon: "🎯", desc: "Small static targets",
+                    init: () => { circleTargets = []; for(let i=0;i<4;i++) circleTargets.push(new CircleTarget(Math.random()*canvas.width, Math.random()*canvas.height, 14 + Math.random()*6, 0, 0)); },
+                    update: (delta) => { if(circleTargets.length < 2 && Math.random()<delta*0.8) circleTargets.push(new CircleTarget(Math.random()*canvas.width, Math.random()*canvas.height, 12+Math.random()*8, 0,0)); },
+                    points: 15 },
+                reflex: { name: "REFLEX", icon: "⚡", desc: "Targets disappear quickly",
+                    init: () => { circleTargets = []; },
+                    update: (delta) => { if(Math.random()<delta*2.5 && circleTargets.length<4) circleTargets.push(new CircleTarget(Math.random()*canvas.width, Math.random()*canvas.height, 22, 0,0, 800+Math.random()*400)); circleTargets = circleTargets.filter(t=>!t.isExpired()); },
+                    points: 20 },
+                tracking: { name: "TRACKING", icon: "🔄", desc: "Moving targets",
+                    init: () => { circleTargets = []; let angle=Math.random()*Math.PI*2; circleTargets.push(new CircleTarget(canvas.width/2, canvas.height/2, 26, Math.cos(angle)*140, Math.sin(angle)*140)); },
+                    update: (delta) => { if(circleTargets.length===0){ let angle=Math.random()*Math.PI*2; circleTargets.push(new CircleTarget(canvas.width/2, canvas.height/2, 24, Math.cos(angle)*150, Math.sin(angle)*150)); } },
+                    points: 12 },
+                flick: { name: "FLICK", icon: "🎯", desc: "Random spawn positions",
+                    init: () => { circleTargets = []; },
+                    update: (delta, ratio) => { let delay=Math.max(0.2,0.7-ratio*0.4); if(Math.random()<delta/delay && circleTargets.length<5) circleTargets.push(new CircleTarget(Math.random()*canvas.width, Math.random()*canvas.height, 24, 0,0)); },
+                    points: 10 },
+                speed: { name: "SPEED", icon: "🏃", desc: "Increasing difficulty",
+                    init: () => { circleTargets = []; speedMultiplier=1; },
+                    update: (delta, ratio) => { speedMultiplier=1+ratio*2; if(Math.random()<delta*(1.2+ratio*1.5) && circleTargets.length<5){ let angle=Math.random()*Math.PI*2; let spd=100*speedMultiplier; circleTargets.push(new CircleTarget(Math.random()*canvas.width, Math.random()*canvas.height, 20, Math.cos(angle)*spd, Math.sin(angle)*spd)); } },
+                    points: (ratio) => 8+Math.floor(ratio*12) },
+                character: { name: "CHARACTER", icon: "🥔", desc: "Moving potato character",
+                    init: () => { circleTargets = []; characterTarget = new CharacterTarget(canvas.width/2, canvas.height - 100); },
+                    update: (delta) => { if(characterTarget) characterTarget.update(delta); },
+                    points: 20 }
+            };
+            
+            function initMode() {
+                circleTargets = [];
+                characterTarget = null;
+                speedMultiplier = 1;
+                modes[currentMode].init();
+            }
+            
+            function updateUI() {
+                scoreElem.innerText = score;
+                let acc = totalShots === 0 ? 100 : ((hits / totalShots) * 100).toFixed(1);
+                accuracyElem.innerText = `${acc}%`;
+                hitmissElem.innerText = `${hits}/${misses}`;
+            }
+            
+            // CORE: handle shooting with SENSITIVITY adjustment
+            function handleShoot(e) {
+                if(!gameActive) return;
+                
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                let clientX = e.clientX, clientY = e.clientY;
+                if(e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; e.preventDefault(); }
+                
+                let rawCanvasX = (clientX - rect.left) * scaleX;
+                let rawCanvasY = (clientY - rect.top) * scaleY;
+                rawCanvasX = Math.min(Math.max(0, rawCanvasX), canvas.width);
+                rawCanvasY = Math.min(Math.max(0, rawCanvasY), canvas.height);
+                
+                // Crosshair center (exact middle of canvas)
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                
+                // Apply sensitivity scaling to get effective aim point
+                const adjusted = getSensitivityAdjustedPoint(rawCanvasX, rawCanvasY, centerX, centerY);
+                let aimX = Math.min(Math.max(0, adjusted.x), canvas.width);
+                let aimY = Math.min(Math.max(0, adjusted.y), canvas.height);
+                
+                totalShots++;
+                let hitFlag = false;
+                
+                // Character hit detection using adjusted aim
+                if(characterTarget && characterTarget.isHit(aimX, aimY)) {
+                    hitFlag = true;
+                    hits++;
+                    const isHead = characterTarget.isHeadshot(aimX, aimY);
+                    const now = performance.now();
+                    lastHitTime = now;
+                    let points = modes[currentMode].points;
+                    if(typeof points === 'function') points = points(1 - (timeLeft/selectedTime));
+                    if(isHead) points = Math.floor(points * 1.5);
+                    score += points;
+                    playHit();
+                    characterTarget.x = Math.random() * (canvas.width - 100) + 50;
+                    characterTarget.startX = characterTarget.x;
+                }
+                
+                // Circle targets
+                for(let i = circleTargets.length-1; i >= 0; i--) {
+                    if(circleTargets[i].isHit(aimX, aimY)) {
+                        hitFlag = true;
+                        hits++;
+                        let points = modes[currentMode].points;
+                        if(typeof points === 'function') points = points(1 - (timeLeft/selectedTime));
+                        score += points;
+                        playHit();
+                        circleTargets.splice(i, 1);
+                        break;
+                    }
+                }
+                
+                if(!hitFlag) { misses++; playMiss(); }
+                updateUI();
+                
+                if(gameActive && currentMode !== "character" && circleTargets.length < 2) {
+                    if(currentMode === "tracking" && circleTargets.length === 0) {
+                        let angle = Math.random() * Math.PI * 2;
+                        circleTargets.push(new CircleTarget(canvas.width/2, canvas.height/2, 24, Math.cos(angle)*150, Math.sin(angle)*150));
+                    }
+                }
+            }
+            
+            function gameUpdate(deltaSec) {
+                if(!gameActive) return;
+                if(timeLeft <= 0) { endGame(); return; }
+                let elapsedRatio = 1 - (timeLeft / selectedTime);
+                for(let t of circleTargets) t.update(deltaSec);
+                if(characterTarget) characterTarget.update(deltaSec);
+                circleTargets = circleTargets.filter(t => !t.isExpired?.());
+                modes[currentMode].update(deltaSec, elapsedRatio);
+            }
+            
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#0a0f18";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = "#1e2a3f";
+                ctx.lineWidth = 1;
+                for(let i=0;i<canvas.width;i+=50){ ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,canvas.height); ctx.stroke(); }
+                for(let i=0;i<canvas.height;i+=50){ ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(canvas.width,i); ctx.stroke(); }
+                for(let t of circleTargets) t.draw();
+                if(characterTarget) characterTarget.draw();
+                if(!gameActive) {
+                    ctx.font = "bold 28px 'Segoe UI'";
+                    ctx.fillStyle = "#ff8888cc";
+                    ctx.fillText("▶ PRESS START", canvas.width/2-110, canvas.height/2);
+                }
+            }
+            
+            let lastUpdate = 0;
+            function gameLoop(nowMs) {
+                if(!animationId) return;
+                if(lastUpdate === 0) lastUpdate = nowMs;
+                let delta = Math.min(0.033, (nowMs - lastUpdate) / 1000);
+                if(delta > 0.001) {
+                    gameUpdate(delta);
+                    draw();
+                    lastUpdate = nowMs;
+                }
+                if(gameActive && nowMs - lastSecondTick >= 1000) {
+                    timeLeft = Math.max(0, timeLeft - 1);
+                    timerElem.innerText = timeLeft;
+                    lastSecondTick = nowMs;
+                    if(timeLeft <= 0) endGame();
+                }
+                requestAnimationFrame(gameLoop);
+            }
+            
+            function endGame() {
+                gameActive = false;
+                draw();
+            }
+            
+            function startGame() {
+                score = 0; hits = 0; misses = 0; totalShots = 0;
+                selectedTime = parseInt(timerSelect.value);
+                timeLeft = selectedTime;
+                gameActive = true;
+                updateUI();
+                timerElem.innerText = timeLeft;
+                initMode();
+                if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                lastSecondTick = performance.now();
+                lastUpdate = 0;
+            }
+            
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                if(characterTarget) {
+                    characterTarget.moveRangeLeft = 80;
+                    characterTarget.moveRangeRight = canvas.width - 80;
+                }
+                initMode();
+                draw();
+            }
+            
+            // Build menu
+            const modeList = [
+                { id: "precision", ...modes.precision },
+                { id: "reflex", ...modes.reflex },
+                { id: "tracking", ...modes.tracking },
+                { id: "flick", ...modes.flick },
+                { id: "speed", ...modes.speed },
+                { id: "character", ...modes.character }
+            ];
+            
+            function buildMenu() {
+                modesGrid.innerHTML = "";
+                modeList.forEach(mode => {
+                    const card = document.createElement('div');
+                    card.className = 'mode-card';
+                    card.innerHTML = `<div class="mode-icon">${mode.icon}</div><h3>${mode.name}</h3><div class="mode-desc">${mode.desc}</div>`;
+                    card.addEventListener('
